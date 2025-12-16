@@ -1,0 +1,19 @@
+{
+  "template_id": "raid_log",
+  "name": "RAID Log",
+  "schema": {
+    "fields": [
+      { "field_id": "type", "label": "Type", "type": "choice", "choices": ["Risk", "Assumption", "Issue", "Dependency"], "required": true },
+      { "field_id": "title", "label": "Title", "type": "text", "required": true },
+      { "field_id": "description", "label": "Description", "type": "text" },
+      { "field_id": "status", "label": "Status", "type": "choice", "choices": ["Open", "Mitigating", "Closed"], "required": true },
+      { "field_id": "owner", "label": "Owner", "type": "text" },
+      { "field_id": "impact", "label": "Impact", "type": "choice", "choices": ["Low", "Medium", "High"] },
+      { "field_id": "due_date", "label": "Due Date", "type": "date" },
+      { "field_id": "tags", "label": "Tags", "type": "tags" }
+    ]
+  },
+  "hub_columns": ["type", "title", "status", "owner"],
+  "detail_columns": ["type", "title", "status", "owner", "due_date"]
+}
+

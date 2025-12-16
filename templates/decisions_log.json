@@ -1,0 +1,17 @@
+{
+  "template_id": "decisions_log",
+  "name": "Decisions Log",
+  "schema": {
+    "fields": [
+      { "field_id": "date", "label": "Date", "type": "date", "required": true },
+      { "field_id": "decision", "label": "Decision", "type": "text", "required": true },
+      { "field_id": "context", "label": "Context", "type": "text" },
+      { "field_id": "owner", "label": "Owner", "type": "text" },
+      { "field_id": "status", "label": "Status", "type": "choice", "choices": ["Proposed", "Approved", "Rejected"], "required": true },
+      { "field_id": "tags", "label": "Tags", "type": "tags" }
+    ]
+  },
+  "hub_columns": ["date", "decision", "status"],
+  "detail_columns": ["date", "decision", "status", "owner"]
+}
+
