@@ -84,6 +84,9 @@ class EntryEditorModal(ModalScreen[dict[str, Any] | None]):
         return str(value)
 
     def action_cancel(self) -> None:
+        if self._is_dirty():
+            self._confirm_discard()
+            return
         self.dismiss(None)
 
     def action_save(self) -> None:
@@ -121,6 +124,21 @@ class EntryEditorModal(ModalScreen[dict[str, Any] | None]):
             return
 
         self.dismiss(cleaned)
+
+    def _is_dirty(self) -> bool:
+        for spec in self._field_specs:
+            current = self.query_one(f"#{spec.widget_id}", Input).value.strip()
+            initial = self._format_initial(spec.field, self.initial.get(spec.field.field_id))
+            if current != initial:
+                return True
+        return False
+
+    def _confirm_discard(self) -> None:
+        def _on_confirm(confirmed: bool) -> None:
+            if confirmed:
+                self.dismiss(None)
+
+        self.app.push_screen(ConfirmModal("Discard unsaved changes?"), _on_confirm)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save":
