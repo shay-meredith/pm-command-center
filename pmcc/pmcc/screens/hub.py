@@ -6,9 +6,11 @@ from pathlib import Path
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Button, Footer, Header, Label, ListItem, ListView, Static, TabPane, TabbedContent
+from textual.widgets import Button, DataTable, Footer, Header, Label, ListItem, ListView, Static, TabPane, TabbedContent
 
 from pmcc.domain.templates import Template
+from pmcc.domain.models import Tool
+from pmcc.domain.query import sort_entries
 from pmcc.storage.repo import CreateToolRequest
 from pmcc.screens.tool_detail import ToolDetailScreen
 
@@ -80,18 +82,56 @@ class HubScreen(Screen[None]):
             yield Static(f"Tools: {len(self.project.tools)}", id="tool_count")
             tabs = TabbedContent(id="tool_tabs")
             for tool in self.project.tools:
-                tabs.add_pane(self._tool_pane(tool.tool_id, tool.name))
+                tabs.add_pane(self._tool_pane(tool))
             yield tabs
         yield Footer()
 
     def on_mount(self) -> None:
         logger.info("Hub mounted for %s", self.project_dir)
 
-    def _tool_pane(self, tool_id: str, tool_name: str) -> TabPane:
-        return TabPane(tool_name, Static(f"{tool_name} ({tool_id})", id=f"tool_label_{tool_id}"), id=f"tool_{tool_id}")
+    def _tool_pane(self, tool: Tool) -> TabPane:
+        app = self.app  # type: ignore[assignment]
+        templates = getattr(app, "templates", None)
+        template = templates.get(tool.template_id) if templates else None
+        columns = list(template.hub_columns) if template else [f.field_id for f in tool.schema_fields[:3]]
+
+        table = DataTable(id=f"hub_table_{tool.tool_id}")
+        table.cursor_type = "row"
+        for col in columns:
+            table.add_column(col)
+        for entry in sort_entries(tool.entries, template.default_sort if template else None):
+            row = [self._cell(entry.fields.get(col)) for col in columns]
+            table.add_row(*row, key=entry.entry_id)
+
+        return TabPane(
+            tool.name,
+            Static(f"{tool.name} ({tool.tool_id})", id=f"tool_label_{tool.tool_id}"),
+            table,
+            id=f"tool_{tool.tool_id}",
+        )
+
+    def _cell(self, value: object) -> str:
+        if value is None:
+            return ""
+        if isinstance(value, list):
+            return ", ".join(str(v) for v in value)
+        return str(value)
 
     def _set_status(self, message: str) -> None:
         self.query_one("#status", Static).update(message)
+
+    def _refresh_tool_table(self, tool: Tool) -> None:
+        table = self.query_one(f"#hub_table_{tool.tool_id}", DataTable)
+        table.clear(columns=True)
+        app = self.app  # type: ignore[assignment]
+        templates = getattr(app, "templates", None)
+        template = templates.get(tool.template_id) if templates else None
+        columns = list(template.hub_columns) if template else [f.field_id for f in tool.schema_fields[:3]]
+        for col in columns:
+            table.add_column(col)
+        for entry in sort_entries(tool.entries, template.default_sort if template else None):
+            row = [self._cell(entry.fields.get(col)) for col in columns]
+            table.add_row(*row, key=entry.entry_id)
 
     def action_add_tool(self) -> None:
         app = self.app  # type: ignore[assignment]
@@ -109,10 +149,10 @@ class HubScreen(Screen[None]):
                 self._set_status("Repo not initialized.")
                 return
             tool = repo.create_tool(self.project_dir, self.project, request=CreateToolRequest(template_id=template_id))
-            tabs = self.query_one("#tool_tabs", TabbedContent)
-            tabs.add_pane(self._tool_pane(tool.tool_id, tool.name))
-            self.query_one("#tool_count", Static).update(f"Tools: {len(self.project.tools)}")
             self._set_status(f"Added {tool.name}")
+            tabs = self.query_one("#tool_tabs", TabbedContent)
+            tabs.add_pane(self._tool_pane(tool))
+            self.query_one("#tool_count", Static).update(f"Tools: {len(self.project.tools)}")
 
         self.app.push_screen(modal, _on_dismiss)
 
@@ -137,4 +177,18 @@ class HubScreen(Screen[None]):
         if tool is None:
             self._set_status("Tool not found.")
             return
-        self.app.push_screen(ToolDetailScreen(project_dir=self.project_dir, tool=tool))
+        selected_entry_id: str | None = None
+        try:
+            table = active_pane.query_one(f"#hub_table_{tool_id}", DataTable)
+            if table.row_count:
+                selected_entry_id = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
+        except Exception:  # noqa: BLE001
+            selected_entry_id = None
+        self.app.push_screen(ToolDetailScreen(project_dir=self.project_dir, tool=tool, selected_entry_id=selected_entry_id))
+
+    def on_screen_resume(self) -> None:
+        for tool in self.project.tools:
+            try:
+                self._refresh_tool_table(tool)
+            except Exception:  # noqa: BLE001
+                logger.exception("Failed to refresh hub table for tool %s", tool.tool_id)

@@ -11,6 +11,6 @@
     ]
   },
   "hub_columns": ["date", "audience", "summary"],
-  "detail_columns": ["date", "audience", "summary", "owner"]
+  "detail_columns": ["date", "audience", "summary", "owner"],
+  "default_sort": { "field_id": "date", "direction": "desc" }
 }
-

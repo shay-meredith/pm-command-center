@@ -12,6 +12,6 @@
     ]
   },
   "hub_columns": ["date", "decision", "status"],
-  "detail_columns": ["date", "decision", "status", "owner"]
+  "detail_columns": ["date", "decision", "status", "owner"],
+  "default_sort": { "field_id": "date", "direction": "desc" }
 }
-

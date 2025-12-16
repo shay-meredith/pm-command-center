@@ -14,6 +14,6 @@
     ]
   },
   "hub_columns": ["type", "title", "status", "owner"],
-  "detail_columns": ["type", "title", "status", "owner", "due_date"]
+  "detail_columns": ["type", "title", "status", "owner", "due_date"],
+  "default_sort": { "field_id": "due_date", "direction": "asc" }
 }
-

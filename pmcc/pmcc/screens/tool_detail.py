@@ -11,6 +11,7 @@ from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Static
 
 from pmcc.domain.models import Entry, EntryValidationError, SchemaField, Tool, validate_entry_fields
+from pmcc.domain.query import sort_entries
 from pmcc.util.ids import new_uuid
 
 logger = logging.getLogger(__name__)
@@ -136,10 +137,11 @@ class ToolDetailScreen(Screen[None]):
         ("d", "delete_entry", "Delete"),
     ]
 
-    def __init__(self, *, project_dir: Path, tool: Tool) -> None:
+    def __init__(self, *, project_dir: Path, tool: Tool, selected_entry_id: str | None = None) -> None:
         super().__init__()
         self.project_dir = project_dir
         self.tool = tool
+        self.selected_entry_id = selected_entry_id
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -154,6 +156,13 @@ class ToolDetailScreen(Screen[None]):
         table = self.query_one("#entries_table", DataTable)
         table.cursor_type = "row"
         self._refresh_table()
+        if self.selected_entry_id:
+            try:
+                row_index = table.get_row_index(self.selected_entry_id)
+            except Exception:  # noqa: BLE001
+                row_index = None
+            if row_index is not None:
+                table.move_cursor(row=row_index, column=0)
 
     def _set_status(self, message: str) -> None:
         self.query_one("#status", Static).update(message)
@@ -164,7 +173,10 @@ class ToolDetailScreen(Screen[None]):
         columns = [f.field_id for f in self.tool.schema_fields[: min(4, len(self.tool.schema_fields))]]
         for col in columns:
             table.add_column(col)
-        for entry in self.tool.entries:
+        app = self.app  # type: ignore[assignment]
+        templates = getattr(app, "templates", None)
+        template = templates.get(self.tool.template_id) if templates else None
+        for entry in sort_entries(self.tool.entries, template.default_sort if template else None):
             row = [self._cell(entry.fields.get(col)) for col in columns]
             table.add_row(*row, key=entry.entry_id)
 

@@ -36,10 +36,9 @@ async def test_add_tool_from_template_persists_and_renders(tmp_path: Path) -> No
         await pilot.pause(0.1)
         await pilot.click("#tpl_raid_log")
         await pilot.click("#confirm")
-        await pilot.pause(0.1)
+        await pilot.pause(0.2)
 
         assert app.project is not None and len(app.project.tools) == 1
         tool = app.project.tools[0]
         assert project_dir.joinpath("tools", f"{tool.tool_id}.json").exists()
         assert app.screen.query_one(f"#tool_label_{tool.tool_id}", Static)
-

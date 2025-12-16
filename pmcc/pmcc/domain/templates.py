@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from pmcc.domain.models import SchemaField
+from pmcc.domain.query import SortSpec
 
 
 class TemplateValidationError(ValueError):
@@ -19,6 +20,7 @@ class Template:
     fields: tuple[SchemaField, ...]
     hub_columns: tuple[str, ...]
     detail_columns: tuple[str, ...]
+    default_sort: SortSpec | None = None
 
 
 def default_templates_dir() -> Path:
@@ -86,12 +88,26 @@ def validate_template(data: dict[str, Any]) -> Template:
         if col not in seen_ids:
             raise TemplateValidationError(f"Unknown column field_id '{col}' in hub/detail columns")
 
+    default_sort = data.get("default_sort")
+    sort_spec: SortSpec | None = None
+    if default_sort is not None:
+        if not isinstance(default_sort, dict):
+            raise TemplateValidationError("default_sort must be an object")
+        sort_field_id = _require_str(default_sort, "field_id")
+        direction = str(default_sort.get("direction", "asc")).lower()
+        if direction not in {"asc", "desc"}:
+            raise TemplateValidationError("default_sort.direction must be 'asc' or 'desc'")
+        if sort_field_id not in seen_ids:
+            raise TemplateValidationError(f"default_sort.field_id '{sort_field_id}' is not a schema field")
+        sort_spec = SortSpec(field_id=sort_field_id, direction=direction)
+
     return Template(
         template_id=template_id,
         name=name,
         fields=tuple(fields),
         hub_columns=hub_columns,
         detail_columns=detail_columns,
+        default_sort=sort_spec,
     )
 
 
