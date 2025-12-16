@@ -10,6 +10,7 @@ from textual.widgets import Button, Footer, Header, Label, ListItem, ListView, S
 
 from pmcc.domain.templates import Template
 from pmcc.storage.repo import CreateToolRequest
+from pmcc.screens.tool_detail import ToolDetailScreen
 
 from pmcc.domain.models import Project
 
@@ -60,6 +61,8 @@ class AddToolModal(ModalScreen[str | None]):
 class HubScreen(Screen[None]):
     BINDINGS = [
         ("a", "add_tool", "Add Tool"),
+        ("enter", "open_tool", "Open Tool"),
+        ("o", "open_tool", "Open Tool"),
     ]
 
     def __init__(self, *, project_dir: Path, project: Project) -> None:
@@ -116,3 +119,22 @@ class HubScreen(Screen[None]):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "add_tool":
             self.action_add_tool()
+
+    def action_open_tool(self) -> None:
+        if not self.project.tools:
+            self._set_status("No tools to open.")
+            return
+        tabs = self.query_one("#tool_tabs", TabbedContent)
+        active_pane = tabs.active_pane
+        if not active_pane or not active_pane.id:
+            self._set_status("Select a tool tab.")
+            return
+        if not active_pane.id.startswith("tool_"):
+            self._set_status("Select a tool tab.")
+            return
+        tool_id = active_pane.id.removeprefix("tool_")
+        tool = next((t for t in self.project.tools if t.tool_id == tool_id), None)
+        if tool is None:
+            self._set_status("Tool not found.")
+            return
+        self.app.push_screen(ToolDetailScreen(project_dir=self.project_dir, tool=tool))
