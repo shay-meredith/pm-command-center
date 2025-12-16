@@ -5,25 +5,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from pmcc.domain.models import SchemaField
+
 
 class TemplateValidationError(ValueError):
     pass
 
 
 @dataclass(frozen=True, slots=True)
-class TemplateField:
-    field_id: str
-    type: str
-    label: str
-    required: bool = False
-    choices: tuple[str, ...] | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class Template:
     template_id: str
     name: str
-    fields: tuple[TemplateField, ...]
+    fields: tuple[SchemaField, ...]
     hub_columns: tuple[str, ...]
     detail_columns: tuple[str, ...]
 
@@ -55,7 +48,7 @@ def validate_template(data: dict[str, Any]) -> Template:
         raise TemplateValidationError("Template key 'schema' must be an object")
 
     raw_fields = _require_list(schema, "fields")
-    fields: list[TemplateField] = []
+    fields: list[SchemaField] = []
     seen_ids: set[str] = set()
     for idx, raw_field in enumerate(raw_fields):
         if not isinstance(raw_field, dict):
@@ -77,7 +70,7 @@ def validate_template(data: dict[str, Any]) -> Template:
                 raise TemplateValidationError(f"Field '{field_id}' may not set choices unless type is choice")
             choices_tuple = None
         fields.append(
-            TemplateField(
+            SchemaField(
                 field_id=field_id,
                 type=field_type,
                 label=label,
@@ -126,4 +119,3 @@ class TemplateRegistry:
 
     def get(self, template_id: str) -> Template:
         return self.templates[template_id]
-
